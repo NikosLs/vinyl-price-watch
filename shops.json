@@ -11,7 +11,7 @@
     "id": "discobole_new",
     "name": "Discobole",
     "base": "https://discobole.gr",
-    "query": "&category=521,816,926&attributes[0][attribute]=pa_format&attributes[0][slug]=vinyl-lp&attributes[1][attribute]=pa_condition&attributes[1][slug]=metacheirismena&attributes[1][operator]=not_in",
+    "query": "&category=521,816,926,3663,3477&attributes[0][attribute]=pa_format&attributes[0][slug]=vinyl-lp,vinyl-lp-picture&attributes[1][attribute]=pa_condition&attributes[1][slug]=metacheirismena&attributes[1][operator]=not_in",
     "kind": "new",
     "catno_from_page": true
   },
