@@ -283,8 +283,13 @@ def _main():
     print(f"prices refreshed {done}/{len(todo)}; Discogs calls {dg.calls}", flush=True)
 
     rows = build_rows(state, shops)
+    listed = {}
+    for s in shops:  # entries sharing a name (Discobole used + new) show as one shop on the page
+        e = listed.setdefault(s["name"], {"name": s["name"], "url": s["base"], "fetched": "", "stale": False})
+        e["fetched"] = max(e["fetched"], state["fetched"].get(s["id"], ""))
+        e["stale"] = e["stale"] or s["id"] in stale
     data = {"updated": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes"),
-            "shops": [{"name": s["name"], "url": s["base"], "fetched": state["fetched"].get(s["id"], ""), "stale": s["id"] in stale} for s in shops],
+            "shops": list(listed.values()),
             "rows": rows}
     os.makedirs(os.path.dirname(DATA), exist_ok=True)
     open(DATA, "wb").write(encrypt_json(data, password))
