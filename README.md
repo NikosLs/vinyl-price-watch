@@ -46,6 +46,8 @@ pip install cryptography openpyxl
 python -m pipeline.run --xlsx
 ```
 
+A shop can appear twice with different scopes (Discobole: used LPs, and new vinyl of three categories via `&category=521,816,926` with the used ones excluded). Only one run works at a time: a second one started meanwhile (the weekly task, say) exits without doing anything.
+
 `--xlsx` also writes `out/vinyl_price_watch.xlsx`. `--only=SHOP_ID` downloads and matches a single shop (handy right after adding one); the other shops keep their stored data.
 
 ## Secrets

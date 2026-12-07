@@ -38,6 +38,9 @@ def confidence(m, it):
     if re.search(r"mispress|misprint", (m.get("d_format") or "") + " " + (m.get("d_text") or ""), re.I) and not re.search(
             r"mispress|misprint", it["name"] + " " + it["desc"], re.I):
         conf = "medium"       # the faulty pressing shares the catalogue number with the regular one and sells for more
+    rare = r"test pressing|signed|autograph|\bpromo\b"
+    if re.search(rare, (m.get("d_format") or "") + " " + (m.get("d_text") or ""), re.I) and not re.search(rare, it["name"] + " " + it["desc"], re.I):
+        conf = "medium"       # test pressings, signed and promo copies share the barcode with the shop edition and sell for more
     if not it["used"]:
         # New stock: these signs point to a different edition sharing the title or the barcode.
         want = {c for c in COLOURS if c in norm(it["variant"])}
@@ -158,8 +161,41 @@ def _sheet(ws, rows, cols, fill):
                 c.fill = PatternFill("solid", fgColor=fill[c.value])
 
 
+LOCK = os.path.join(ROOT, "out", "run.lock")
+
+
+def _running(pid):
+    """True if a process with this id is still alive (Windows; elsewhere assume not)."""
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, int(pid))
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return code.value == 259
+    except Exception:
+        return False
+
+
 def main():
     load_env()
+    if "--rebuild" not in sys.argv:  # two runs at once would overwrite each other's saved state
+        if os.path.exists(LOCK) and _running(open(LOCK).read().strip() or 0):
+            print("another run is still in progress; nothing done", flush=True)
+            return
+        os.makedirs(os.path.dirname(LOCK), exist_ok=True)
+        open(LOCK, "w").write(str(os.getpid()))
+    try:
+        _main()
+    finally:
+        if "--rebuild" not in sys.argv and os.path.exists(LOCK):
+            os.remove(LOCK)
+
+
+def _main():
     t0 = time.time()
     token, password = os.environ["DISCOGS_TOKEN"], os.environ["APP_PASSWORD"]
     shops = json.load(open(os.path.join(ROOT, "shops.json"), encoding="utf-8"))
@@ -211,8 +247,12 @@ def main():
                 if cat is not None:
                     state["catnos"][sid][it["id"]] = cat
                 time.sleep(0.8)
+            cat = state["catnos"][sid].get(it["id"], "") or it.get("catno", "")
+            digits = re.sub(r"[\s\-]", "", cat)
+            if re.fullmatch(r"\d{10,14}", digits) and not it["barcode"]:  # the page field holds a real barcode (Discobole's new records)
+                it, cat = dict(it, barcode=digits), ""
             m = match_listing(dg, it["listing"]) if it.get("listing") else {}
-            m = m or match_item(dg, it, state["catnos"][sid].get(it["id"], "") or it.get("catno", ""))
+            m = m or match_item(dg, it, cat)
             m["name"], m["ts"] = it["name"], int(time.time())
             state["matches"][sid][it["id"]] = m
             new += 1
